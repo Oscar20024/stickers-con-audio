@@ -1,0 +1,105 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>WhatsApp Web simulado</title>
+<!--
+  Imita lo mínimo de WhatsApp Web que usa la extensión: el DOM del chat abierto y los módulos
+  internos (window.require). probar_extension.py lo sirve en https://web.whatsapp.com/ y
+  sustituye __MENSAJES__ por datos/mensajes.json.
+  Nada de esto forma parte de la extensión.
+-->
+<div id="side"></div>
+<div id="main">
+  <header><span title="Grupo Primos">Grupo Primos</span></header>
+  <footer><div contenteditable="true" role="textbox"></div></footer>
+</div>
+<script>
+const DATOS = __MENSAJES__;
+window.sent = [];       // stickers que la extensión «envió»
+window.uploads = [];    // audios que «subió»
+window.dmCalls = 0;     // llamadas a downloadAndMaybeDecrypt
+
+const cache = new Map(); // simula InMemoryMediaBlobCache
+
+// Mensaje de sticker con la forma que tiene en WhatsApp Web.
+// modo: 'cache' = ya está en memoria tras downloadMedia; 'dm' = el audio sale por el DownloadManager;
+// otro = hay que descargarlo y descifrarlo de mmg.whatsapp.net.
+const mensaje = (o) => ({
+  ...o,
+  id: { _serialized: o.id },
+  mediaData: { filehash: o.filehash },
+  mediaObject: { filehash: o.filehash },
+  async downloadMedia() {
+    if (o.mode !== 'cache') throw new Error('descarga interna no disponible');
+    const archivo = o.directPath.match(/\/v\/(\w+)/)[1];
+    cache.set(o.filehash, await (await fetch(`/plain/${archivo}`)).blob());
+  }
+});
+const textos = (n) => Array.from({ length: n }, (_, i) => ({ id: { _serialized: `t${Math.random()}` }, type: 'chat', t: i }));
+
+function crearChat(id, nombre, recientes, anteriores) {
+  return {
+    id: { _serialized: id, isGroup: () => true },
+    formattedTitle: nombre,
+    anteriores,
+    msgs: { m: recientes, msgLoadState: { noEarlierMsgs: false }, getModelsArray() { return this.m; } }
+  };
+}
+
+window.chats = {
+  g1: crearChat('g1@g.us', 'Grupo Primos', [...textos(20), ...DATOS.recientes.map(mensaje)], [textos(30), [...textos(5), ...DATOS.antiguos.map(mensaje)]]),
+  g2: crearChat('g2@g.us', 'Trabajo', textos(4), [])
+};
+window.active = window.chats.g1;
+
+class MediaPrep {
+  constructor(_tipo, datos) { this.datos = datos; }
+  async sendToChat(o) {
+    const d = await this.datos;
+    const bytes = (await d.mediaBlob.blob.arrayBuffer()).byteLength;
+    window.sent.push({ chat: o.chat.id._serialized, ...d, mediaBlob: null, bytes, opts: o.options });
+    return { messageSendResult: 'OK', msg: { ack: 1, stickerAudio: o.options.stickerAudio } };
+  }
+}
+
+const MODULOS = {
+  WAWebChatCollection: { ChatCollection: { getActive: () => window.active } },
+  WAWebMediaPrep: { default: MediaPrep },
+  WAWebMediaOpaqueData: { default: { createFromData: async (blob) => ({ blob }) } },
+  WAWebMmsMediaTypes: { MEDIA_TYPES: { AUDIO: 'audio', STICKER: 'sticker' } },
+  WAWebABProps: { getABPropConfigValue: () => false }, // cuenta sin stickers con sonido
+  WAWebSendMsgResultAction: { SendMsgResult: { OK: 'OK' } },
+  WAWebAck: { ACK: { SENT: 1 } },
+  WAWebCreateMediaUploadMetrics: { default: () => ({}) },
+  WAWebUploadManagerMainThread: {
+    default: {
+      encryptAndUpload: async (p) => {
+        window.uploads.push(p.blob.type);
+        return { url: 'u', directPath: '/d', mediaKey: 'k', mediaKeyTimestamp: 1, encFilehash: 'e' };
+      }
+    }
+  },
+  WAWebMediaInMemoryBlobCache: { InMemoryMediaBlobCache: { get: (h) => cache.get(h) } },
+  WAWebChatLoadMessages: {
+    loadEarlierMsgs: async ({ chat }) => {
+      const tanda = chat.anteriores.shift();
+      if (!chat.anteriores.length) chat.msgs.msgLoadState.noEarlierMsgs = true;
+      if (!tanda) return [];
+      chat.msgs.m = [...tanda, ...chat.msgs.m];
+      return tanda;
+    }
+  },
+  WAWebDownloadManager: {
+    downloadManager: {
+      downloadAndMaybeDecrypt: async (o) => {
+        window.dmCalls += 1;
+        if (!o.directPath.includes('/a9')) throw new Error('no disponible'); // solo el del mensaje m9
+        return (await fetch('/plain/a9')).arrayBuffer();
+      }
+    }
+  }
+};
+window.require = (nombre) => {
+  if (!MODULOS[nombre]) throw new Error(`no existe el módulo ${nombre}`);
+  return MODULOS[nombre];
+};
+</script>

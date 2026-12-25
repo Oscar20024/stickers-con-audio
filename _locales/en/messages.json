@@ -1,0 +1,18 @@
+{
+  "extName": {
+    "message": "Audio Stickers: video to sticker",
+    "description": "Extension name (max 75 chars)"
+  },
+  "extShortName": {
+    "message": "Audio Stickers",
+    "description": "Short name"
+  },
+  "extDescription": {
+    "message": "Create WhatsApp stickers with sound from your videos in the side panel and send them to your open WhatsApp Web chat.",
+    "description": "Description (max 132 chars)"
+  },
+  "actionTitle": {
+    "message": "Create an audio sticker",
+    "description": "Toolbar tooltip"
+  }
+}

@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Stickers con Audio</title>
+  <link rel="icon" href="icons/icon32.png">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <img src="icons/icon48.png" alt="" width="32" height="32">
+      <div>
+        <h1>Stickers con Audio</h1>
+        <p class="tagline">Stickers con sonido o normales, para WhatsApp. Todo se procesa en tu equipo.</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <div id="support" class="support" aria-live="polite"></div>
+      <button id="openTab" type="button" class="btn ghost small" title="Abrir el editor en una pestaña grande">⤢ Abrir grande</button>
+    </div>
+  </header>
+
+  <nav class="tabs" role="tablist" aria-label="Secciones">
+    <button id="tabCreate" class="tab active" role="tab" aria-selected="true" aria-controls="createView" type="button">Con sonido</button>
+    <button id="tabImage" class="tab" role="tab" aria-selected="false" aria-controls="imageView" type="button">Imagen</button>
+    <button id="tabChat" class="tab" role="tab" aria-selected="false" aria-controls="chatView" type="button">Del chat</button>
+    <button id="tabLibrary" class="tab" role="tab" aria-selected="false" aria-controls="libraryView" type="button">Mis stickers <span id="libCount" class="badge">0</span></button>
+  </nav>
+
+  <section id="imageView" class="library hidden" role="tabpanel" aria-labelledby="tabImage">
+    <div class="card">
+      <h2>Sticker normal desde una imagen</h2>
+      <label id="imgDrop" class="dropzone" tabindex="0">
+        <input id="imgInput" type="file" accept="image/*" hidden>
+        <span class="dz-icon" aria-hidden="true">🖼</span>
+        <span class="dz-title">Pega una imagen con Ctrl+V</span>
+        <span class="dz-hint">o arrástrala aquí, o haz clic para elegirla de tu PC · PNG, JPG, WebP o GIF</span>
+      </label>
+      <div id="imgMessages" class="messages" aria-live="polite"></div>
+
+      <div id="imgPanel" class="img-panel hidden">
+        <div>
+          <div class="sticker-preview"><img id="imgPreview" alt="Vista previa del sticker"></div>
+          <p id="imgInfo" class="hint"></p>
+        </div>
+        <div class="img-controls">
+          <div class="grid2">
+            <label>Encuadre
+              <select id="imgFit">
+                <option value="contain">Imagen completa</option>
+                <option value="cover">Recortar al centro (cuadrado)</option>
+              </select>
+            </label>
+            <label>Fondo
+              <select id="imgFill">
+                <option value="transparent">Transparente</option>
+                <option value="color">De color</option>
+              </select>
+            </label>
+            <label id="imgBackgroundRow" class="hidden">Color de fondo
+              <input id="imgBackground" type="color" value="#ffffff">
+            </label>
+            <label>Nombre
+              <input id="imgName" type="text" maxlength="60" autocomplete="off">
+            </label>
+          </div>
+          <label class="emoji-label">Emojis (de 1 a 3)
+            <input id="imgEmojis" type="text" maxlength="40" value="🙂" autocomplete="off">
+          </label>
+          <div class="emoji-chips" data-target="imgEmojis" aria-label="Emojis sugeridos"></div>
+          <div class="wa-box">
+            <div class="wa-head"><span id="imgWaDot" class="wa-dot" aria-hidden="true"></span><span id="imgWaStatus">Buscando WhatsApp Web…</span></div>
+            <label class="check consent"><input id="imgConsent" type="checkbox"> Entiendo que el envío de stickers usa funciones internas no oficiales de WhatsApp Web, que pueden fallar o cambiar, y lo uso bajo mi responsabilidad.</label>
+            <div class="actions"><button id="imgSend" type="button" class="btn primary wide" disabled>Enviar al chat de WhatsApp</button></div>
+            <div id="imgWaMessages" class="messages" aria-live="polite"></div>
+          </div>
+          <div class="actions">
+            <button id="imgSave" type="button" class="btn ghost small" disabled>★ Guardar en Mis stickers</button>
+            <a id="imgDownload" class="btn ghost small hidden" href="#" download>Descargar .webp</a>
+            <span id="imgSavedNote" class="muted saved-note"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="chatView" class="library hidden" role="tabpanel" aria-labelledby="tabChat">
+    <div class="card">
+      <h2>Guardar stickers de un chat o grupo</h2>
+      <p class="hint first">Abre el chat o grupo en WhatsApp Web, pulsa Buscar y elige los que quieras guardar en Mis stickers.</p>
+      <div class="wa-head"><span id="chatDot" class="wa-dot" aria-hidden="true"></span><span id="chatStatus">Buscando WhatsApp Web…</span></div>
+      <div class="actions">
+        <button id="chatFind" type="button" class="btn primary" disabled>Buscar stickers en este chat</button>
+        <button id="chatOlder" type="button" class="btn ghost hidden">Buscar más antiguos</button>
+      </div>
+      <div id="chatMessages" class="messages" aria-live="polite"></div>
+      <div id="chatTools" class="chat-tools hidden">
+        <select id="chatFilter" aria-label="Qué stickers mostrar">
+          <option value="all">Todos</option>
+          <option value="sound">Solo con sonido</option>
+          <option value="silent">Solo sin sonido</option>
+        </select>
+        <button id="chatAll" type="button" class="btn ghost small">Seleccionar todos</button>
+        <label class="chat-folder">Guardar en <select id="chatFolder"></select></label>
+        <button id="chatSave" type="button" class="btn primary small" disabled>★ Guardar en Mis stickers</button>
+      </div>
+      <div id="chatGrid" class="lib-grid" role="list"></div>
+      <audio id="chatAudio"></audio>
+    </div>
+  </section>
+
+  <section id="libraryView" class="library hidden" role="tabpanel" aria-labelledby="tabLibrary">
+    <div class="card">
+      <div class="lib-head">
+        <h2><span class="step">★</span> Mis stickers</h2>
+        <div id="libUsage" class="muted lib-usage"></div>
+      </div>
+      <div class="lib-toolbar">
+        <input id="libSearch" type="search" placeholder="Buscar por nombre…" aria-label="Buscar stickers">
+        <button id="libBackup" type="button" class="btn primary small">⬇ Copia de seguridad (.zip)</button>
+        <label class="btn ghost small" for="libImportInput">⬆ Importar</label>
+        <input id="libImportInput" type="file" accept=".zip,.webp,.ogg,.opus,.m4a,application/zip,image/webp,audio/ogg,audio/mp4" multiple hidden>
+      </div>
+      <div class="folder-bar" id="folderBar" aria-label="Carpetas"></div>
+      <div class="folder-actions">
+        <button id="folderNew" type="button" class="btn ghost small">＋ Nueva carpeta</button>
+        <button id="folderEdit" type="button" class="btn ghost small hidden">✎ Renombrar carpeta</button>
+        <button id="folderDelete" type="button" class="btn ghost small danger hidden">Eliminar carpeta</button>
+      </div>
+      <form id="folderForm" class="folder-form hidden" autocomplete="off">
+        <input id="folderEmoji" type="text" maxlength="8" aria-label="Icono de la carpeta" value="📁">
+        <input id="folderName" type="text" maxlength="40" placeholder="Nombre (p. ej. Videojuegos)" aria-label="Nombre de la carpeta">
+        <button id="folderSave" type="submit" class="btn primary small">Crear</button>
+        <button id="folderCancel" type="button" class="btn ghost small">Cancelar</button>
+        <div class="folder-emoji-picks" id="folderEmojiPicks" aria-label="Iconos sugeridos"></div>
+      </form>
+      <div class="lib-auto">
+        <label class="check"><input id="libAutoSave" type="checkbox" checked> Guardar automáticamente cada sticker que crees en</label>
+        <select id="libAutoFolder" aria-label="Carpeta para los stickers nuevos"></select>
+      </div>
+      <div id="libMessages" class="messages" aria-live="polite"></div>
+
+      <div id="libDetail" class="lib-detail hidden">
+        <div class="lib-detail-top">
+          <div class="lib-detail-img"><img id="libDetailImg" alt="Sticker seleccionado"></div>
+          <div class="lib-detail-info">
+            <label class="lib-name-label">Nombre
+              <input id="libName" type="text" maxlength="60">
+            </label>
+            <label class="lib-name-label">Carpeta
+              <select id="libMoveFolder"></select>
+            </label>
+            <dl id="libDetailMeta" class="info-grid"></dl>
+            <details class="lib-meta-edit">
+              <summary>Editar datos del sticker (paquete, autor, emojis)</summary>
+              <label class="lib-name-label">Nombre del paquete <input id="libPackName" type="text" maxlength="128" autocomplete="off"></label>
+              <label class="lib-name-label">Autor <input id="libPackAuthor" type="text" maxlength="128" autocomplete="off"></label>
+              <label class="lib-name-label">Emojis (de 1 a 3) <input id="libPackEmojis" type="text" maxlength="40" autocomplete="off"></label>
+              <div class="emoji-chips" data-target="libPackEmojis" aria-label="Emojis sugeridos"></div>
+              <button id="libMetaSave" type="button" class="btn ghost small">Guardar datos</button>
+              <div id="libMetaMessages" class="messages" aria-live="polite"></div>
+            </details>
+            <button id="libPlay" type="button" class="btn ghost small">🔊 Probar con sonido</button>
+            <audio id="libAudio" preload="auto"></audio>
+          </div>
+        </div>
+        <div class="wa-box">
+          <div class="wa-head"><span id="libWaDot" class="wa-dot" aria-hidden="true"></span><span id="libWaStatus">Buscando WhatsApp Web…</span></div>
+          <label class="check consent"><input id="libConsent" type="checkbox"> Entiendo que el envío de stickers usa funciones internas no oficiales de WhatsApp Web, que pueden fallar o cambiar, y lo uso bajo mi responsabilidad.</label>
+          <div class="actions"><button id="libSend" type="button" class="btn primary" disabled>Enviar al chat de WhatsApp</button></div>
+          <div id="libWaMessages" class="messages" aria-live="polite"></div>
+        </div>
+        <div class="actions">
+          <a id="libDlWebp" class="btn ghost small" href="#" download>Descargar .webp</a>
+          <a id="libDlOgg" class="btn ghost small" href="#" download>Descargar .ogg</a>
+          <button id="libDelete" type="button" class="btn ghost small danger">Eliminar</button>
+          <button id="libClose" type="button" class="btn ghost small">Cerrar</button>
+        </div>
+      </div>
+
+      <div id="libGrid" class="lib-grid" role="list"></div>
+      <p id="libEmpty" class="lib-empty hidden">Todavía no tienes stickers guardados. Crea uno, guárdalos desde un chat o importa una copia de seguridad.</p>
+      <p class="hint">Consejo: arrastra un sticker sobre una carpeta para moverlo.</p>
+      <p class="hint">Los stickers se guardan dentro de la extensión, en este equipo. Si desinstalas la extensión o borras los datos del navegador se pierden: descarga una <strong>copia de seguridad (.zip)</strong> de vez en cuando y guárdala en tu PC o en la nube.</p>
+    </div>
+  </section>
+
+  <main class="layout" id="createView" role="tabpanel" aria-labelledby="tabCreate">
+    <!-- Columna 1: entrada -->
+    <section class="card" aria-labelledby="h-step1">
+      <h2 id="h-step1"><span class="step">1</span> Elige tu video</h2>
+
+      <label id="dropzone" class="dropzone" tabindex="0">
+        <input id="fileInput" type="file" accept="video/*,.mp4,.m4v,.mov,.webm,.mkv,.ogv,.3gp" hidden>
+        <span class="dz-icon" aria-hidden="true">⬆</span>
+        <span class="dz-title">Arrastra un video aquí o haz clic para elegirlo</span>
+        <span class="dz-hint">MP4, WebM, MOV… · máx. 300 MB · también puedes pegarlo con Ctrl+V</span>
+      </label>
+
+      <div id="inputMessages" class="messages" aria-live="polite"></div>
+
+      <div id="sourcePanel" class="hidden">
+        <div class="video-wrap">
+          <video id="sourceVideo" controls playsinline preload="auto"></video>
+        </div>
+        <dl id="sourceInfo" class="info-grid"></dl>
+
+        <h3>Fragmento</h3>
+        <div class="trim">
+          <div class="trim-track" id="trimTrack">
+            <canvas id="waveform" height="48" aria-hidden="true"></canvas>
+            <div class="trim-sel" id="trimSel"></div>
+          </div>
+          <div class="trim-row">
+            <label>Inicio <input id="startRange" type="range" min="0" step="0.01" value="0"></label>
+            <input id="startNum" class="num" type="number" min="0" step="0.05" aria-label="Inicio en segundos">
+          </div>
+          <div class="trim-row">
+            <label>Fin <input id="endRange" type="range" min="0" step="0.01" value="0"></label>
+            <input id="endNum" class="num" type="number" min="0" step="0.05" aria-label="Fin en segundos">
+          </div>
+          <div class="trim-foot">
+            <span id="clipLen" class="pill">—</span>
+            <button id="playClip" type="button" class="btn ghost">▶ Escuchar fragmento</button>
+          </div>
+        </div>
+        <div id="rangeMessages" class="messages" aria-live="polite"></div>
+      </div>
+    </section>
+
+    <!-- Columna 2: ajustes -->
+    <section class="card" aria-labelledby="h-step2">
+      <details id="settingsDetails" open>
+      <summary><h2 id="h-step2"><span class="step">2</span> Ajustes <span id="settingsSummary" class="muted summary-text"></span></h2></summary>
+      <fieldset id="settings">
+        <label class="mode-label">Tipo de resultado
+          <select id="outputMode">
+            <option value="sticker">Sticker con sonido para WhatsApp (experimental)</option>
+            <option value="video">Video corto con sonido (MP4 / WebM)</option>
+          </select>
+        </label>
+        <div class="grid2">
+          <label>Duración máxima
+            <select id="maxDuration"></select>
+          </label>
+          <label class="video-only">Límite de peso
+            <select id="sizeLimit"></select>
+          </label>
+          <label class="video-only">Calidad
+            <select id="quality"></select>
+          </label>
+          <label class="video-only">Formato
+            <select id="format">
+              <option value="mp4">MP4 (H.264 + AAC) — más compatible</option>
+              <option value="webm">WebM (VP9 + Opus) — más ligero</option>
+            </select>
+          </label>
+          <label>Tamaño
+            <select id="resolution">
+              <option value="512">512 × 512 (estándar sticker)</option>
+              <option value="384">384 × 384</option>
+              <option value="320">320 × 320</option>
+              <option value="256">256 × 256</option>
+            </select>
+          </label>
+          <label>Fotogramas por segundo
+            <select id="fps">
+              <option value="30" class="video-only-opt">30 fps</option>
+              <option value="25">25 fps</option>
+              <option value="20">20 fps</option>
+              <option value="15">15 fps (recomendado en stickers)</option>
+              <option value="12">12 fps</option>
+              <option value="10">10 fps (más ligero)</option>
+            </select>
+          </label>
+          <label>Encuadre
+            <select id="fit">
+              <option value="cover">Recortar al centro (cuadrado)</option>
+              <option value="contain">Ajustar con fondo (cuadrado)</option>
+              <option value="original">Proporción original</option>
+            </select>
+          </label>
+          <label>Color de fondo
+            <input id="background" type="color" value="#ffffff">
+          </label>
+        </div>
+        <div class="checks sticker-only">
+          <label class="check"><input id="transparent" type="checkbox" checked> Fondo transparente (al ajustar sin recortar)</label>
+        </div>
+
+        <div class="sticker-only meta-box">
+          <h3>Datos del sticker</h3>
+          <p class="hint">Van guardados dentro del sticker: quien lo recibe los ve al tocarlo, y los emojis sirven para encontrarlo al buscar stickers.</p>
+          <div class="grid2">
+            <label>Nombre del paquete
+              <input id="packName" type="text" maxlength="128" autocomplete="off">
+            </label>
+            <label>Autor
+              <input id="packAuthor" type="text" maxlength="128" placeholder="Tu nombre (opcional)" autocomplete="off">
+            </label>
+          </div>
+          <label class="emoji-label">Emojis (de 1 a 3)
+            <input id="packEmojis" type="text" maxlength="40" autocomplete="off">
+          </label>
+          <div class="emoji-chips" data-target="packEmojis" aria-label="Emojis sugeridos"></div>
+          <div id="metaMessages" class="messages" aria-live="polite"></div>
+        </div>
+
+        <h3>Audio</h3>
+        <div class="grid2">
+          <label>Fuente del audio
+            <select id="audioSource">
+              <option value="original">Audio original del video</option>
+              <option value="file">Otro archivo de audio…</option>
+              <option value="none">Sin audio</option>
+            </select>
+          </label>
+          <label>Volumen <span id="volumeOut" class="muted">100 %</span>
+            <input id="volume" type="range" min="0" max="200" step="5" value="100">
+          </label>
+        </div>
+        <div id="audioFileRow" class="hidden">
+          <div class="grid2">
+            <label>Archivo de audio
+              <input id="audioFile" type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg,.opus,.flac">
+            </label>
+            <label>Empezar el audio en (s)
+              <input id="audioStart" type="number" min="0" step="0.1" value="0">
+            </label>
+          </div>
+        </div>
+        <div class="checks">
+          <label class="check"><input id="fadeIn" type="checkbox"> Entrada suave</label>
+          <label class="check"><input id="fadeOut" type="checkbox" checked> Salida suave</label>
+        </div>
+        <div id="audioMessages" class="messages" aria-live="polite"></div>
+      </fieldset>
+      </details>
+    </section>
+
+    <!-- Columna 3: vista previa y render -->
+    <section class="card" aria-labelledby="h-step3">
+      <h2 id="h-step3"><span class="step">3</span> Crear sticker</h2>
+      <div class="preview-box">
+        <canvas id="previewCanvas" width="512" height="512" aria-label="Vista previa del encuadre"></canvas>
+        <span class="preview-label">Vista previa del encuadre</span>
+      </div>
+      <div id="estimate" class="estimate" aria-live="polite"></div>
+      <div id="planMessages" class="messages" aria-live="polite"></div>
+
+      <div class="actions">
+        <button id="renderBtn" type="button" class="btn primary" disabled>Crear sticker</button>
+        <button id="cancelBtn" type="button" class="btn ghost hidden">Cancelar</button>
+      </div>
+      <div id="progressWrap" class="progress hidden" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+        <div id="progressBar" class="progress-bar"></div>
+        <span id="progressText" class="progress-text"></span>
+      </div>
+      <p class="hint video-only">El render se hace en tiempo real: un clip de 10 s tarda ~10 s. Si cambias de pestaña se pausa y continúa al volver.</p>
+      <p class="hint sticker-only">El sticker se arma cuadro a cuadro (WebP animado ≤ 1 MB) y el audio se codifica en Ogg/Opus, como los stickers con sonido de WhatsApp.</p>
+
+      <div id="resultPanel" class="result hidden">
+        <h3>Resultado</h3>
+        <div class="video-wrap square video-only" id="resultVideoWrap">
+          <video id="resultVideo" controls playsinline loop></video>
+        </div>
+        <div class="sticker-preview sticker-only" id="stickerPreview">
+          <img id="stickerImg" alt="Vista previa del sticker animado">
+          <button id="stickerPlay" type="button" class="btn ghost small">🔊 Probar con sonido</button>
+          <audio id="stickerAudioEl" preload="auto"></audio>
+        </div>
+        <ul id="checklist" class="checklist"></ul>
+        <div class="wa-box" id="waBox">
+          <div class="wa-head">
+            <span id="waDot" class="wa-dot" aria-hidden="true"></span>
+            <span id="waStatus">Buscando WhatsApp Web…</span>
+          </div>
+          <label class="check video-only"><input id="waAutoSend" type="checkbox"> Enviar directamente, sin revisar la vista previa</label>
+          <label class="check sticker-only consent"><input id="waConsent" type="checkbox"> Entiendo que el envío de stickers usa funciones internas no oficiales de WhatsApp Web, que pueden fallar o cambiar, y lo uso bajo mi responsabilidad.</label>
+          <div class="actions">
+            <button id="waSend" type="button" class="btn primary" disabled>Enviar al chat de WhatsApp</button>
+          </div>
+          <div id="waMessages" class="messages" aria-live="polite"></div>
+          <details class="diag sticker-only">
+            <summary>Diagnóstico de WhatsApp Web</summary>
+            <button id="waDiag" type="button" class="btn ghost small">Revisar compatibilidad</button>
+            <pre id="waDiagOut" class="diag-out"></pre>
+          </details>
+        </div>
+        <div class="actions">
+          <a id="downloadLink" class="btn ghost" href="#" download>Descargar archivo</a>
+          <a id="downloadAudio" class="btn ghost sticker-only" href="#" download>Descargar audio (.ogg)</a>
+          <button id="saveToLib" type="button" class="btn ghost sticker-only">★ Guardar en Mis stickers</button>
+          <span id="savedFolderNote" class="muted sticker-only saved-note"></span>
+          <button id="retryBtn" type="button" class="btn ghost hidden">Reintentar más ligero</button>
+        </div>
+        <p class="hint video-only">Se adjunta al chat que tengas abierto en WhatsApp Web como video corto con sonido.</p>
+        <p class="hint sticker-only">Se envía como sticker con sonido al chat abierto en WhatsApp Web. Quien lo recibe necesita una versión de WhatsApp con stickers con sonido; si no la tiene, lo verá como sticker animado sin sonido.</p>
+      </div>
+    </section>
+  </main>
+
+  <div id="toasts" class="toasts" aria-live="assertive"></div>
+
+  <footer class="foot">Ningún archivo sale de tu equipo: no hay servidores ni analíticas.</footer>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

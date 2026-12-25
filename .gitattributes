@@ -1,0 +1,6 @@
+# Mismos saltos de línea (LF) en todas las PC, como están hoy los archivos.
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.webp binary
+*.zip binary

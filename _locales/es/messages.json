@@ -1,0 +1,18 @@
+{
+  "extName": {
+    "message": "Stickers con Audio: video a sticker",
+    "description": "Nombre de la extensión (máx. 75 caracteres)"
+  },
+  "extShortName": {
+    "message": "Stickers Audio",
+    "description": "Nombre corto"
+  },
+  "extDescription": {
+    "message": "Crea stickers con sonido o normales desde videos e imágenes, guarda los de tus chats y envíalos en WhatsApp Web.",
+    "description": "Descripción (máx. 132 caracteres)"
+  },
+  "actionTitle": {
+    "message": "Crear sticker con audio",
+    "description": "Tooltip del icono"
+  }
+}

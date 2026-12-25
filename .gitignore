@@ -1,0 +1,19 @@
+# Respaldos y paquetes generados
+*.zip
+*.crx
+*.pem
+
+# Pruebas: datos y resultados generados
+dev/pruebas/datos/
+dev/pruebas/resultados/
+
+# Python
+__pycache__/
+*.pyc
+
+# Sistema y editores
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
+.idea/
