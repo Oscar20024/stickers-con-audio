@@ -23,6 +23,29 @@ git log --oneline --graph
 
 Después de un `git pull` que cambie la extensión: recarga la extensión (↻) en `chrome://extensions` y la pestaña de WhatsApp Web (F5).
 
+## Subir los stickers de la carpeta conectada
+
+Si conectaste la carpeta `biblioteca` del repositorio (Mis stickers → Copia automática en una carpeta), los stickers ya están ahí como archivos. Para subirlos:
+
+```powershell
+git add biblioteca
+git commit -m "Stickers: nuevos guardados"
+git push
+```
+
+Consejos:
+- **Repositorio privado:** los stickers sacados de chats son de tus contactos.
+- Cada sticker pesa menos de 1 MB, pero cada versión que subas queda en el historial. Haz commit de la biblioteca de vez en cuando, no cada minuto.
+- Si no quieres los stickers en el repositorio, agrega `biblioteca/` al `.gitignore`.
+
+### Google Drive
+
+1. Instala **Google Drive para escritorio**. Crea una unidad, normalmente `G:\Mi unidad`.
+2. Crea ahí una carpeta, por ejemplo `G:\Mi unidad\Stickers`.
+3. En Mis stickers → **＋ Conectar una carpeta**, elígela. Drive sube los archivos solo.
+
+Se pueden tener las dos a la vez (hasta 3 carpetas).
+
 ## Publicar una versión nueva
 
 1. Sube el número en `manifest.json` (`"version": "2.5.0"`).

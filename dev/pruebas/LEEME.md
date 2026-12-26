@@ -25,13 +25,14 @@ python dev\pruebas\generar_datos.py
 python dev\pruebas\probar_extension.py
 ```
 
-Se abre una ventana de Chrome que se maneja sola durante uno o dos minutos. Al final verás, por ejemplo, `32 de 32 comprobaciones correctas.`
+Se abre una ventana de Chrome que se maneja sola durante uno o dos minutos. Al final verás, por ejemplo, `50 de 50 comprobaciones correctas.`
 
 ## Qué comprueba
 
 - **Imagen:** foto grande, PNG transparente, GIF animado, imagen pegada con Ctrl+V, envío como sticker fijo, guardado al enviar, rechazo de videos e imágenes dañadas.
 - **Del chat:** stickers fijos, animados, con sonido Ogg y M4A, con datos del paquete, repetidos, Lottie, caducados y con sonido perdido; buscar más antiguos, escuchar, filtrar, seleccionar todos y guardar.
 - **Mis stickers:** envío de cada tipo, copia de seguridad y restauración.
+- **Carpetas conectadas:** copia inicial, renombrar, mover, eliminar, sticker nuevo, traer stickers llegados de otra PC, recuperar todo en una PC nueva, subcarpeta `biblioteca/` del repositorio, varias carpetas y permiso perdido. Se usa una carpeta del almacenamiento privado del navegador (OPFS) en lugar del selector de carpetas, que no se puede manejar de forma automática.
 - **Cambio de chat**, **Con sonido** (crear y enviar desde un video) y **panel estrecho** de 380 px sin desbordes.
 
 ## Límites

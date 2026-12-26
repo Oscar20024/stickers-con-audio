@@ -329,3 +329,17 @@ body.mode-sticker .video-only, body.mode-video .sticker-only { display: none !im
   .chat-tools #chatSave { margin-left: 0; flex: 1 1 100%; justify-content: center; }
 }
 .chat-item img:not([src]) { visibility: hidden; }
+
+/* --- Copia automática en carpetas --- */
+.sync-box { margin-top: 14px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; background: var(--bg); }
+.sync-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.sync-head h3 { margin: 0; }
+.sync-state { font-size: 12px; }
+.sync-box .hint { margin: 6px 0 0; }
+.sync-list { display: grid; gap: 6px; margin-top: 8px; }
+.sync-list:empty { display: none; }
+.sync-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; font-size: 13px; }
+.sync-row .wa-dot { flex: none; }
+.sync-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+.sync-detail { color: var(--muted); font-size: 12px; flex: 1 1 160px; min-width: 0; }
+.sync-row .btn { padding: 4px 9px; }

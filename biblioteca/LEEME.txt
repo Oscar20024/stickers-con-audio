@@ -1,0 +1,7 @@
+Carpeta conectada a la extensión «Stickers con Audio».
+
+La extensión copia aquí cada sticker de «Mis stickers»: un .webp por sticker y, si tiene sonido, un .ogg o .m4a con el mismo nombre.
+Cada subcarpeta de «stickers/» es una carpeta de Mis stickers. stickers-con-audio.json es el índice.
+
+No cambies los nombres de los archivos a mano: la extensión los vuelve a escribir.
+Para recuperar los stickers en otra PC o en otro Chrome: Mis stickers → Carpetas conectadas → Conectar esta carpeta. Los que falten se agregan solos.

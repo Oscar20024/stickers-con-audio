@@ -140,6 +140,19 @@
         <label class="check"><input id="libAutoSave" type="checkbox" checked> Guardar automáticamente cada sticker que crees en</label>
         <select id="libAutoFolder" aria-label="Carpeta para los stickers nuevos"></select>
       </div>
+      <div class="sync-box">
+        <div class="sync-head">
+          <h3>Copia automática en una carpeta</h3>
+          <span id="syncState" class="muted sync-state"></span>
+        </div>
+        <p id="syncHint" class="hint">Cada sticker que guardes, con o sin sonido, se copia solo a la carpeta que elijas: una de tu PC (por ejemplo, la del repositorio en Videos) o una de Google Drive u OneDrive para escritorio, que se sube sola a la nube.</p>
+        <div id="syncList" class="sync-list"></div>
+        <div class="folder-actions">
+          <button id="syncAdd" type="button" class="btn ghost small">＋ Conectar una carpeta</button>
+          <button id="syncNow" type="button" class="btn ghost small hidden">⟳ Sincronizar ahora</button>
+        </div>
+        <div id="syncMessages" class="messages" aria-live="polite"></div>
+      </div>
       <div id="libMessages" class="messages" aria-live="polite"></div>
 
       <div id="libDetail" class="lib-detail hidden">
@@ -183,7 +196,7 @@
       <div id="libGrid" class="lib-grid" role="list"></div>
       <p id="libEmpty" class="lib-empty hidden">Todavía no tienes stickers guardados. Crea uno, guárdalos desde un chat o importa una copia de seguridad.</p>
       <p class="hint">Consejo: arrastra un sticker sobre una carpeta para moverlo.</p>
-      <p class="hint">Los stickers se guardan dentro de la extensión, en este equipo. Si desinstalas la extensión o borras los datos del navegador se pierden: descarga una <strong>copia de seguridad (.zip)</strong> de vez en cuando y guárdala en tu PC o en la nube.</p>
+      <p class="hint">Los stickers se guardan dentro de la extensión, en este equipo. Si desinstalas la extensión o borras los datos del navegador se pierden: conecta una carpeta (arriba) o descarga una <strong>copia de seguridad (.zip)</strong> de vez en cuando.</p>
     </div>
   </section>
 

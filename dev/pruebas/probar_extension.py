@@ -153,6 +153,132 @@ def main():
         comprobar(ida_vuelta == {"copia": 7, "importados": 7, "fallidos": 0, "conSonido": 3}, "Copia de seguridad y restauración completas", ida_vuelta)
         app.screenshot(path=str(RESULTADOS / "mis-stickers.png"))
 
+        print("\nCarpetas conectadas (copia automática)")
+        # El selector de carpetas de Chrome no se puede manejar desde una prueba: se sustituye por
+        # carpetas del almacenamiento privado del navegador (OPFS), que tienen la misma API.
+        app.evaluate("""() => {
+            window.__carpeta = 'pc';
+            window.showDirectoryPicker = async () => (await navigator.storage.getDirectory()).getDirectoryHandle(window.__carpeta, { create: true });
+            window.__arbol = async (nombre) => {
+                const out = [];
+                const walk = async (d, pre) => { for await (const [n, h] of d.entries()) { if (h.kind === 'directory') await walk(h, pre + n + '/'); else out.push(pre + n); } };
+                await walk(await (await navigator.storage.getDirectory()).getDirectoryHandle(nombre, { create: true }), '');
+                return out.sort();
+            };
+            window.__lib = async () => (await (await import('./lib/library.js')).listStickers());
+        }""")
+        arbol = lambda nombre="pc": app.evaluate("n => window.__arbol(n)", nombre)
+        def sincronizado():
+            app.wait_for_function("() => !document.querySelector('#syncNow').disabled && document.querySelector('#syncList').children.length", timeout=30000)
+            espera(0.3)
+        app.click("#syncAdd")
+        espera(1)
+        sincronizado()
+        archivos = arbol()
+        stickers = [a for a in archivos if a.startswith("stickers/")]
+        comprobar("stickers-con-audio.json" in archivos and "LEEME.txt" in archivos, "Al conectar crea el índice y el LEEME", archivos)
+        comprobar(len([a for a in stickers if a.endswith(".webp")]) == 7 and len([a for a in stickers if not a.endswith(".webp")]) == 3, "Copia los 7 stickers y sus 3 audios (.ogg/.m4a)", stickers)
+        comprobar(not any(a.split("/")[-1].startswith(("_", ".")) for a in archivos), "Ningún nombre empieza con «_» ni «.»")
+        comprobar("al día · 7 stickers" in texto("#syncList"), "Muestra la carpeta al día", texto("#syncList"))
+
+        app.click("#libGrid .lib-item >> nth=0")
+        espera(0.4)
+        app.fill("#libName", "Renombrado Prueba")
+        app.press("#libName", "Enter")
+        espera(2.5)
+        comprobar(any("Renombrado Prueba_" in a for a in arbol()) and len([a for a in arbol() if a.endswith(".webp")]) == 7, "Renombrar cambia el archivo sin dejar el viejo", arbol())
+        app.click("#folderNew")
+        app.fill("#folderName", "Favoritos")
+        app.click("#folderSave")
+        espera(0.6)
+        app.click("#tabLibrary")
+        app.click('.folder-chip[data-key="all"]')
+        espera(0.4)
+        app.click("#libGrid .lib-item >> nth=0")
+        espera(0.4)
+        app.select_option("#libMoveFolder", label="📁 Favoritos")
+        espera(2.5)
+        comprobar(any(a.startswith("stickers/Favoritos/Renombrado Prueba_") for a in arbol()), "Mover a una carpeta mueve el archivo a su subcarpeta", arbol())
+        app.click("#libGrid .lib-item >> nth=0")
+        espera(0.4)
+        app.click("#libDelete")
+        app.click("#libDelete")
+        espera(2.5)
+        comprobar(not any("Renombrado Prueba" in a for a in arbol()) and len([a for a in arbol() if a.endswith(".webp")]) == 6, "Eliminar un sticker borra su imagen y su audio", arbol())
+        comprobar(not any(a.startswith("stickers/Favoritos/") for a in arbol()), "Quita la subcarpeta que quedó vacía")
+
+        app.click("#tabImage")
+        app.set_input_files("#imgInput", str(DATOS / "logo.png"))
+        app.wait_for_selector("#imgMessages .msg.ok", timeout=30000)
+        app.fill("#imgName", "Nuevo Logo")
+        app.click("#imgSave")
+        espera(2.5)
+        comprobar(any(a.startswith("stickers/Sin carpeta/Nuevo Logo_") for a in arbol()), "Un sticker nuevo se copia solo", arbol())
+
+        # Otra PC (o un git pull) agrega un sticker a la carpeta: al sincronizar se trae a Mis stickers.
+        app.evaluate("""async () => {
+            const raiz = await (await navigator.storage.getDirectory()).getDirectoryHandle('pc');
+            const idx = JSON.parse(await (await (await raiz.getFileHandle('stickers-con-audio.json')).getFile()).text());
+            const c = new OffscreenCanvas(512, 512); const x = c.getContext('2d'); x.fillStyle = 'navy'; x.fillRect(100, 100, 300, 300);
+            const webp = await c.convertToBlob({ type: 'image/webp' });
+            const sha = btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest('SHA-256', await webp.arrayBuffer()))));
+            const dir = await (await raiz.getDirectoryHandle('stickers')).getDirectoryHandle('De otra PC', { create: true });
+            const w = await (await dir.getFileHandle('Cuadro_aaaaaaaa.webp', { create: true })).createWritable(); await w.write(webp); await w.close();
+            idx.stickers.push({ id: 'aaaaaaaa-1111-4111-8111-111111111111', name: 'Cuadro', createdAt: 5, folder: 'De otra PC', webp: 'stickers/De otra PC/Cuadro_aaaaaaaa.webp', ogg: null, webpSha256: sha, oggSha256: null });
+            idx.folders.push({ name: 'De otra PC', emoji: '💻', createdAt: 5 });
+            const f = await (await raiz.getFileHandle('stickers-con-audio.json')).createWritable(); await f.write(JSON.stringify(idx)); await f.close();
+        }""")
+        app.click("#tabLibrary")
+        app.click("#syncNow")
+        espera(1)
+        sincronizado()
+        lib = app.evaluate("async () => (await window.__lib()).map(x => [x.id, x.name])")
+        comprobar(["aaaaaaaa-1111-4111-8111-111111111111", "Cuadro"] in lib, "Trae a Mis stickers lo que llegó a la carpeta, con su id", lib)
+        comprobar("💻 De otra PC" in texto("#folderBar"), "Crea la carpeta de origen en Mis stickers")
+        comprobar(any(a.startswith("stickers/De otra PC/Cuadro_aaaaaaaa") for a in arbol()), "No lo borra ni lo duplica en la carpeta", arbol())
+
+        # PC nueva: biblioteca vacía y se conecta la misma carpeta → recupera todo, con sonido.
+        cuantos = len(lib)
+        con_sonido = app.evaluate("async () => (await window.__lib()).filter(x => x.ogg).length")
+        app.click("#syncList .btn.danger")
+        app.click("#syncList .btn.danger")
+        espera(0.5)
+        app.evaluate("""() => new Promise((ok) => { const r = indexedDB.open('stickers-con-audio'); r.onsuccess = () => { const t = r.result.transaction('stickers', 'readwrite'); t.objectStore('stickers').clear(); t.oncomplete = () => { r.result.close(); ok(); }; }; })""")
+        comprobar(len(arbol()) > 5, "Desconectar no borra los archivos")
+        app.click("#syncAdd")
+        espera(1)
+        sincronizado()
+        lib = app.evaluate("async () => (await window.__lib()).map(x => [x.name, !!x.ogg])")
+        comprobar(len(lib) == cuantos and sum(1 for x in lib if x[1]) == con_sonido, f"En una PC nueva recupera los {cuantos} stickers y sus {con_sonido} audios", lib)
+
+        # Si se elige la carpeta de la extensión (la del repositorio), usa su subcarpeta «biblioteca».
+        app.evaluate("""async () => {
+            const d = await (await navigator.storage.getDirectory()).getDirectoryHandle('repo', { create: true });
+            const w = await (await d.getFileHandle('manifest.json', { create: true })).createWritable(); await w.write('{}'); await w.close();
+            window.__carpeta = 'repo';
+        }""")
+        app.click("#syncAdd")
+        espera(1)
+        sincronizado()
+        repo = arbol("repo")
+        comprobar("manifest.json" in repo and "biblioteca/stickers-con-audio.json" in repo and not any(a.startswith("stickers/") for a in repo), "En la carpeta del repositorio usa la subcarpeta «biblioteca»", repo[:4])
+        comprobar(app.locator("#syncList .sync-row").count() == 2, "Se pueden conectar varias carpetas (por ejemplo, Videos y Drive)")
+
+        # Chrome pide el permiso otra vez (por ejemplo, al reabrir el navegador).
+        app.evaluate("""() => {
+            const P = FileSystemHandle.prototype;
+            P.queryPermission = async () => 'prompt';
+            P.requestPermission = async () => { P.queryPermission = async () => 'granted'; return 'granted'; };
+        }""")
+        app.click("#syncNow")
+        espera(1.5)
+        comprobar(texto("#syncList").count("Permitir") == 2, "Si falta el permiso, ofrece «Permitir»", texto("#syncList"))
+        app.click("#syncList .btn.primary >> nth=0")
+        espera(1)
+        sincronizado()
+        comprobar("Permitir" not in texto("#syncList"), "Con «Permitir» vuelve a copiar", texto("#syncList"))
+        app.screenshot(path=str(RESULTADOS / "carpetas.png"))
+
         print("\nCambio de chat")
         app.click("#tabChat")
         wa.evaluate("window.active = chats.g2")

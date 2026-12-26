@@ -20,6 +20,8 @@ import {
 import { isImageFile } from './lib/image-sticker.js';
 import { createImageView } from './image-view.js';
 import { createChatView } from './chat-view.js';
+import * as folderSync from './lib/folder-sync.js';
+import { onLibraryChange } from './lib/library.js';
 
 const $ = (id) => document.getElementById(id);
 const el = {
@@ -60,8 +62,13 @@ const el = {
   libMoveFolder: $('libMoveFolder'), savedFolderNote: $('savedFolderNote'),
   tabImage: $('tabImage'), tabChat: $('tabChat'), imageView: $('imageView'), chatView: $('chatView'),
   imgWaDot: $('imgWaDot'), imgWaStatus: $('imgWaStatus'), imgConsent: $('imgConsent'), imgSend: $('imgSend'),
-  chatFolder: $('chatFolder')
+  chatFolder: $('chatFolder'),
+  syncState: $('syncState'), syncHint: $('syncHint'), syncList: $('syncList'), syncAdd: $('syncAdd'),
+  syncNow: $('syncNow'), syncMessages: $('syncMessages')
 };
+
+// Copia automática de Mis stickers en carpetas (lib/folder-sync.js).
+const sync = { ok: false, running: false, again: false, timer: null, status: '', results: new Map(), warned: false, removeArmed: null, lastRun: 0 };
 
 // Pestañas «Imagen» y «Del chat» (se crean en init).
 let imageView = null;
@@ -1337,7 +1344,7 @@ async function renderLibrary() {
   el.libUsage.textContent = `${items.length} sticker${items.length === 1 ? '' : 's'} · ${formatBytes(total)}`
     + ` · última copia: ${b.lastBackupAt ? fmtDate(b.lastBackupAt) : 'nunca'}`;
   const msgs = [];
-  if (items.length && pending) {
+  if (items.length && pending && !sync.ok) {
     msgs.push({ type: pending >= 5 || !b.lastBackupAt ? 'warn' : 'info', text: `${pending} sticker${pending === 1 ? '' : 's'} sin copia de seguridad. Descarga la copia (.zip) y guárdala fuera del navegador.` });
   }
   if (!state.lib.keepMessages) setMessages(el.libMessages, msgs);
@@ -1612,6 +1619,171 @@ function syncConsent(from) {
 }
 
 // ---------------------------------------------------------------- carpetas
+
+// ---------------------------------------------------------------- carpetas conectadas
+
+const appVersion = () => (HAS_EXT ? chrome.runtime.getManifest().version : '');
+
+function ago(ts) {
+  const s = Math.round((Date.now() - ts) / 1000);
+  if (s < 60) return 'hace un momento';
+  if (s < 3600) return `hace ${Math.round(s / 60)} min`;
+  return fmtDate(ts);
+}
+
+function scheduleSync(delay = 700, reason = 'change') {
+  clearTimeout(sync.timer);
+  sync.timer = setTimeout(() => runSync(reason), delay);
+}
+
+async function runSync(reason = 'change') {
+  if (!folderSync.isSupported()) return;
+  if (sync.running) { sync.again = true; return; }
+  const folders = await folderSync.listSyncFolders().catch(() => []);
+  if (!folders.length) { renderSyncBox(); return; }
+  sync.running = true;
+  sync.lastRun = Date.now();
+  renderSyncBox();
+  let imported = 0;
+  try {
+    const results = await folderSync.syncAll({
+      appVersion: appVersion(),
+      onStatus: (text) => { sync.status = text; el.syncState.textContent = text; }
+    });
+    sync.results = new Map(results.map((r) => [r.rec.id, r]));
+    imported = results.reduce((n, r) => n + (r.imported || 0), 0);
+    const waiting = results.filter((r) => r.needPermission);
+    if (waiting.length && reason === 'change' && !sync.warned) {
+      sync.warned = true;
+      toast(`Guardado en Mis stickers, pero «${waiting[0].rec.name}» necesita permiso: ve a Mis stickers y pulsa «Permitir».`, 'error');
+    }
+    const failed = results.find((r) => r.error);
+    if (failed && reason !== 'startup') toast(`No se pudo copiar a «${failed.rec.name}»: ${failed.error}`, 'error');
+  } catch (err) {
+    setMessages(el.syncMessages, [{ type: 'error', text: `No se pudo sincronizar: ${err.message || err}` }]);
+  } finally {
+    sync.running = false;
+    sync.status = '';
+    await renderSyncBox();
+    if (imported) {
+      toast(`Se trajeron ${imported} sticker${imported === 1 ? '' : 's'} desde la carpeta conectada.`, 'ok');
+      await renderLibrary();
+    }
+    if (sync.again) { sync.again = false; scheduleSync(300); }
+  }
+}
+
+async function renderSyncBox() {
+  if (!folderSync.isSupported()) {
+    el.syncAdd.disabled = true;
+    el.syncHint.textContent = 'Tu navegador no permite conectar carpetas. Actualiza Google Chrome.';
+    return;
+  }
+  const folders = await folderSync.listSyncFolders().catch(() => []);
+  el.syncHint.classList.toggle('hidden', folders.length > 0);
+  el.syncNow.classList.toggle('hidden', !folders.length);
+  el.syncNow.disabled = sync.running;
+  el.syncAdd.disabled = sync.running || folders.length >= 3;
+  el.syncState.textContent = sync.running ? (sync.status || 'Sincronizando…') : '';
+  const rows = [];
+  for (const rec of folders) {
+    const perm = await folderSync.permissionOf(rec);
+    const r = sync.results.get(rec.id);
+    let kind = 'ok';
+    let detail = rec.lastSync ? `al día · ${rec.count} sticker${rec.count === 1 ? '' : 's'} · ${ago(rec.lastSync)}` : 'todavía sin copiar';
+    const buttons = [];
+    if (perm !== 'granted') {
+      kind = 'warn';
+      detail = 'Chrome necesita tu permiso para seguir copiando aquí.';
+      buttons.push(['Permitir', 'primary', () => allowFolder(rec)]);
+    } else if (rec.lastError || (r && r.error)) {
+      kind = 'warn';
+      detail = `Error: ${rec.lastError || r.error}`;
+      buttons.push(['Reintentar', 'ghost', () => runSync('manual')]);
+    } else if (sync.running) {
+      kind = '';
+      detail = 'sincronizando…';
+    }
+    const armed = sync.removeArmed === rec.id;
+    buttons.push([armed ? '¿Desconectar? Los archivos se quedan' : 'Desconectar', `ghost danger${armed ? ' confirm' : ''}`, () => disconnectFolder(rec)]);
+    const row = document.createElement('div');
+    row.className = 'sync-row';
+    const dot = document.createElement('span');
+    dot.className = `wa-dot ${kind}`;
+    const name = document.createElement('span');
+    name.className = 'sync-name';
+    name.textContent = `📁 ${rec.name}`;
+    name.title = 'Chrome solo da el nombre de la carpeta, no su ruta completa.';
+    const d = document.createElement('span');
+    d.className = 'sync-detail';
+    d.textContent = detail;
+    row.append(dot, name, d);
+    for (const [label, cls, fn] of buttons) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `btn small ${cls}`;
+      b.textContent = label;
+      b.disabled = sync.running;
+      b.addEventListener('click', fn);
+      row.append(b);
+    }
+    rows.push(row);
+  }
+  el.syncList.replaceChildren(...rows);
+  // Con una carpeta al día ya hay copia fuera del navegador: sobra el aviso de copia de seguridad.
+  const ok = rows.some((r) => r.querySelector('.wa-dot.ok')) && folders.some((f) => f.lastSync);
+  if (ok && !sync.ok && el.libMessages.textContent.includes('sin copia de seguridad')) setMessages(el.libMessages, []);
+  sync.ok = ok;
+}
+
+async function connectFolder() {
+  setMessages(el.syncMessages, []);
+  let res;
+  try {
+    res = await folderSync.addSyncFolder();
+  } catch (err) {
+    if (err && err.name === 'AbortError') return; // cerró el selector
+    const panelHint = err && err.name === 'SecurityError' ? ' Abre la extensión en grande (⤢ Abrir grande) y conéctala desde ahí.' : '';
+    setMessages(el.syncMessages, [{ type: 'error', text: `No se pudo conectar la carpeta: ${err.message || err}.${panelHint}` }]);
+    return;
+  }
+  const msgs = [];
+  if (res.note) msgs.push({ type: 'info', text: res.note });
+  msgs.push(res.existed
+    ? { type: 'info', text: `«${res.rec.name}» ya estaba conectada.` }
+    : { type: 'ok', text: `Carpeta «${res.rec.name}» conectada. Desde ahora cada sticker que guardes se copia ahí solo.` });
+  setMessages(el.syncMessages, msgs);
+  await runSync('manual');
+}
+
+async function allowFolder(rec) {
+  try {
+    const perm = await folderSync.requestPermission(rec);
+    if (perm !== 'granted') {
+      setMessages(el.syncMessages, [{ type: 'warn', text: 'Sin permiso no se puede copiar a la carpeta. Vuelve a pulsar «Permitir» cuando quieras.' }]);
+      return;
+    }
+    sync.warned = false;
+    setMessages(el.syncMessages, []);
+    await runSync('manual');
+  } catch (err) {
+    setMessages(el.syncMessages, [{ type: 'error', text: `No se pudo dar el permiso: ${err.message || err}` }]);
+  }
+}
+
+async function disconnectFolder(rec) {
+  if (sync.removeArmed !== rec.id) {
+    sync.removeArmed = rec.id;
+    renderSyncBox();
+    setTimeout(() => { if (sync.removeArmed === rec.id) { sync.removeArmed = null; renderSyncBox(); } }, 5000);
+    return;
+  }
+  sync.removeArmed = null;
+  await folderSync.removeSyncFolder(rec.id);
+  sync.results.delete(rec.id);
+  setMessages(el.syncMessages, [{ type: 'info', text: `«${rec.name}» desconectada. Los archivos que ya estaban ahí no se borraron.` }]);
+  renderSyncBox();
+}
 
 function folderLabel(f) { return `${f.emoji || '📁'} ${f.name}`; }
 
@@ -1908,6 +2080,13 @@ function bindEvents() {
   el.waConsent.addEventListener('change', () => syncConsent(el.waConsent));
   el.libConsent.addEventListener('change', () => syncConsent(el.libConsent));
   el.imgConsent.addEventListener('change', () => syncConsent(el.imgConsent));
+  el.syncAdd.addEventListener('click', connectFolder);
+  el.syncNow.addEventListener('click', () => runSync('manual'));
+  onLibraryChange(() => scheduleSync());
+  // Al volver al panel, trae lo que haya llegado a la carpeta (git pull, Drive) como mucho cada minuto.
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && Date.now() - sync.lastRun > 60000) scheduleSync(800, 'startup');
+  });
   el.tabImage.addEventListener('click', () => showTab('image'));
   el.tabChat.addEventListener('click', () => showTab('chat'));
   el.tabCreate.addEventListener('click', () => showTab('create'));
@@ -2033,6 +2212,8 @@ async function init() {
   bindEvents();
   startWaWatch();
   renderLibrary();
+  renderSyncBox();
+  scheduleSync(1500, 'startup');
   if (!state.support.recorder || (!state.support.mp4 && !state.support.webm)) {
     setMessages(el.inputMessages, [{ type: 'error', text: 'Tu navegador no permite codificar video. Actualiza Google Chrome a la última versión.' }]);
   }

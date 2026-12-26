@@ -6,6 +6,63 @@ Formato de cada entrada: fecha, versión, qué se hizo, cómo se probó y qué f
 
 ---
 
+## 2026-12-25 · v2.5.0 — Copia automática de Mis stickers en carpetas (PC, Git o la nube)
+
+### Qué se pidió
+
+Que cada sticker que se guarde (con o sin sonido) se guarde también, de forma automática y siempre conectada, en una carpeta de Videos para poder hacerle commit y subirlo al repositorio, o en una carpeta en la nube como Drive.
+
+### Situación antes
+
+Los stickers solo vivían dentro de Chrome (IndexedDB de la extensión), en un formato interno que no se puede llevar a Git. La única salida era la copia de seguridad `.zip` manual.
+
+### Qué se hizo
+
+- **`lib/folder-sync.js` (nuevo):** conecta carpetas con la API File System Access de Chrome (`showDirectoryPicker`). El acceso a cada carpeta (el *handle*) se guarda en otra base IndexedDB (`stickers-con-audio-carpetas`), así que la conexión sobrevive a cerrar el navegador.
+- **Formato en la carpeta:** el mismo de la copia `.zip` (índice `stickers-con-audio.json` + `stickers/<carpeta>/<nombre>_<id>.webp` y su `.ogg`/`.m4a` + `LEEME.txt`). Se puede importar desde cualquier versión.
+- **Sincronización:**
+  - escribe solo lo que cambió (compara el SHA-256 del índice y el tamaño del archivo);
+  - borra solo archivos que figuran en el índice anterior y ya no corresponden (renombrados, movidos o eliminados aquí);
+  - trae a Mis stickers lo que llegó a la carpeta desde otro lado y este equipo nunca copió (git pull, Drive, otra PC), conservando su id;
+  - recuerda qué stickers copió este equipo (`syncedIds`) para distinguir «lo eliminé yo» de «llegó de otra PC».
+- **Cuándo sincroniza:** después de cualquier cambio en la biblioteca (`onLibraryChange` en `lib/library.js`, con 0,7 s de espera para juntar cambios), al abrir la extensión, al volver al panel (como mucho una vez por minuto) y con «⟳ Sincronizar ahora». Un candado (`navigator.locks`) evita que el panel lateral y la pestaña grande escriban a la vez.
+- **Interfaz (Mis stickers → «Copia automática en una carpeta»):** conectar (hasta 3 carpetas), estado de cada una («al día · N stickers · hace X»), **Permitir** si Chrome pide el permiso de nuevo, **Reintentar** si hubo un error, **Desconectar** (no borra los archivos). Si se guarda un sticker y falta el permiso, avisa una vez.
+- Si se elige la carpeta de la extensión (tiene `manifest.json`), usa su subcarpeta `biblioteca/`.
+- **Nombres seguros:** `fileSafe()` quita los `_`, `.` y `-` iniciales (Chrome no carga una extensión con archivos que empiecen con `_`), los puntos y espacios finales, y evita nombres reservados de Windows (`CON`, `NUL`…).
+- **`lib/library.js`:**
+  - `libraryLayout()` arma las rutas, y la usan la copia `.zip` y las carpetas;
+  - la importación conserva el id de cada sticker y acepta el índice suelto;
+  - si el índice dice cuál es el audio de un sticker, se usa ese aunque el `sound-sha256` no coincida.
+- Con una carpeta al día ya no aparece el aviso «sin copia de seguridad».
+- Versión 2.4.0 → **2.5.0**.
+
+### Decisiones
+
+- **Por qué una carpeta local y no la API de Google Drive:** Google Drive para escritorio (y OneDrive) ya convierte una carpeta de la PC en carpeta de la nube. Así no hacen falta cuentas, claves ni servidores, y funciona igual con Git.
+- **Por qué no se propagan las eliminaciones a otras PC:** si dos PC comparten la carpeta, una PC con la biblioteca vacía o desactualizada podría borrar los stickers de la otra. Se prefirió no perder nunca un sticker.
+
+### Cómo se probó
+
+`dev/pruebas/probar_extension.py` (sección «Carpetas conectadas»), con carpetas del almacenamiento privado del navegador (OPFS) en lugar del selector, que no se puede manejar de forma automática:
+- conectar;
+- renombrar, mover a otra carpeta y eliminar;
+- quitar las subcarpetas vacías;
+- copiar un sticker nuevo;
+- traer uno agregado desde «otra PC»;
+- recuperar todo en una «PC nueva» (biblioteca vacía);
+- usar la subcarpeta `biblioteca/` del repositorio;
+- conectar varias carpetas;
+- falta de permiso → «Permitir».
+
+En total, 50 de 50 comprobaciones correctas, incluidas las de la v2.4.0.
+
+### Pendiente
+
+- [ ] Probar en la PC real: conectar `Videos\stickers-con-audio-2.3.0\biblioteca` y una carpeta de Google Drive para escritorio. Confirmar que el selector de carpetas abre desde el panel lateral; si no, usar «⤢ Abrir grande».
+- [ ] Ver si Chrome ofrece «Permitir en cada visita» para no tener que dar el permiso de nuevo al reabrir el navegador.
+
+---
+
 ## 2026-12-25 · v2.4.0 — Stickers normales desde imágenes y guardar stickers de los chats
 
 ### Qué se pidió

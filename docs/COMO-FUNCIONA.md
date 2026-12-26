@@ -96,6 +96,18 @@ Un sticker es el mismo si coinciden el SHA-256 del WebP y el del audio: no se du
 
 Copia de seguridad: `.zip` con `stickers-con-audio.json` (índice y carpetas), `stickers/<carpeta>/<nombre>_<id>.webp` y su `.ogg` o `.m4a`, y `LEEME.txt`.
 
+## Copia automática en carpetas (`lib/folder-sync.js`)
+
+- La carpeta se elige con `window.showDirectoryPicker({ mode: 'readwrite', startIn: 'videos' })`. El *handle* se guarda en la base IndexedDB `stickers-con-audio-carpetas` (almacén `carpetas`: `id`, `name`, `handle`, `syncedIds`, `lastSync`, `lastError`, `count`).
+- Permiso: `handle.queryPermission({ mode: 'readwrite' })`. Si responde `prompt` (Chrome lo vuelve a pedir tras reiniciarse), el botón «Permitir» llama a `requestPermission`, que necesita un clic del usuario.
+- `lib/library.js` avisa cada cambio con `onLibraryChange`. `app.js` espera 0,7 s y llama a `syncAll()`, que usa el candado `navigator.locks` «stickers-con-audio-carpetas».
+- Por cada carpeta (`syncOne`):
+  1. Lee el índice anterior. Las entradas cuyo id no está en Mis stickers, que este equipo nunca copió (`syncedIds`) y cuyo contenido no existe ya (mismo SHA-256) se **importan** con `importFiles`.
+  2. Arma el destino con `libraryLayout()` y escribe los archivos cuyo SHA-256 en el índice o cuyo tamaño no coincide.
+  3. Borra las rutas del índice anterior que ya no están en el destino (solo dentro de `stickers/`) y las subcarpetas vacías.
+  4. Escribe el índice al final, de modo que si algo falla, la próxima vez se reintenta.
+- Formato: el mismo que la copia de seguridad `.zip`, así que una carpeta conectada también se puede comprimir e importar.
+
 ## Cuando WhatsApp Web se actualiza y algo deja de funcionar
 
 1. En la pestaña «Con sonido», crea cualquier sticker y abre **Diagnóstico de WhatsApp Web → Revisar compatibilidad**. Muestra qué módulos internos faltan (`modules`, `missingRequired`) y la versión de WhatsApp Web. El resultado se copia al portapapeles, sin datos del chat.
